@@ -10,8 +10,8 @@ const imgs=new Map();
 const pic=i=>{let m=imgs.get(i.id);if(!m||m.src0!=i.art){m=new Image();m.src0=i.art;m.src=i.art;imgs.set(i.id,m)}return m};
 function drawPic(x,id,cx,by,s,flip){const i=byId(id),m=i&&pic(i);if(!m||!m.complete||!m.naturalWidth)return;const r=s/Math.max(m.naturalWidth,m.naturalHeight),w=m.naturalWidth*r,h=m.naturalHeight*r;x.save();x.translate(cx,by);if(flip)x.scale(-1,1);x.drawImage(m,-w/2,-h,w,h);x.restore()}
 
-function startMuseum(w,n){const endless=n=='e',L=pool(),rest=L.filter(i=>!P.team.includes(i.id)).sort(()=>Math.random()-.5).slice(0,5);
- const g=mkGame({wing:w,night:endless?2:n,endless,perk:perks(),vault:rest.map(i=>i.id),team:P.team.map(byId).map(i=>({id:i.id,role:roleOf(i),tier:tierOf(i),story:storyOf(i),tags:tagsOf(i)}))});
+function startMuseum(w,n){const endless=n=='e',L=pool(),mine=new Set(WINGS[w].items),rest=L.filter(i=>!P.team.includes(i.id)).map(i=>[i,Math.random()+(mine.has(i.id)?1:0)]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(a=>a[0]);
+ const g=mkGame({wing:w,night:endless?2:n,idx:hardness(w,endless?2:n),endless,perk:perks(),vault:rest.map(i=>i.id),team:P.team.map(byId).map(i=>({id:i.id,role:roleOf(i),tier:tierOf(i),story:storyOf(i),tags:tagsOf(i)}))});
  G={g,w,n,endless,sel:null,pick:null,fx:[],paused:false,done:false,last:0,acc:0,hud:'',shake:0};
  document.body.style.overflow='hidden';
  $('#app').innerHTML=`<div class="game"><div class="hud"><button data-pause aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><span class="ml" id="ml" aria-label="Moonlight"></span><span class="wv" id="wv"></span><button data-fast id="fs" aria-label="Game speed"></button></div><div class="vault" id="vt"></div><div class="stage" id="stage"><canvas id="cv" aria-label="Museum floor"></canvas><button class="btn go" id="go" data-go></button></div><div class="dock" id="dock"></div></div>`;
@@ -131,12 +131,12 @@ document.addEventListener('pointerup',drop);document.addEventListener('pointerca
 function pause(){if(!G||G.done||G.paused)return;G.paused=true;sheet(`<div class="mid"><h2>Paused</h2><p class="mut" style="margin-top:6px">The thieves are waiting politely.</p></div><div class="row"><button class="btn" style="flex:1" data-resume>Keep playing</button><button class="btn quiet" data-mute>Sound ${P.mute?'off':'on'}</button><button class="btn quiet" data-leave>Leave the night</button></div>`,true)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 function finish(){const g=G.g,w=G.w,n=G.n,s=g.over=='won'?starsFor(saved(g)):0;let coins,h;
- if(G.endless){const waves=g.wave;coins=waves*6;const rec=waves>P.best[w];if(rec)P.best[w]=waves;h=`<h2>${rec?'New record':'The night is over'}</h2><p>You held out for ${waves} wave${waves==1?'':'s'} and caught ${g.caught} thieves.</p>`}
- else if(s){const was=nStars(w,n);coins=15+n*3+w*5+(was?0:15)+Math.max(0,s-was)*10;P.stars[w+'-'+n]=Math.max(s,was);const lost=5-saved(g);
+ if(G.endless){const waves=g.wave;coins=waves*6;const rec=waves>pg(w).best;if(rec)pg(w).best=waves;h=`<h2>${rec?'New record':'The night is over'}</h2><p>You held out for ${waves} wave${waves==1?'':'s'} and caught ${g.caught} thieves.</p>`}
+ else if(s){const was=nStars(w,n);coins=15+n*3+Math.min(w,4)*5+(was?0:15)+Math.max(0,s-was)*10;pg(w).st[n]=Math.max(s,was);const lost=5-saved(g);
   h=`<div class="stars" role="img" aria-label="${s} of 3 stars">${[1,2,3].map(i=>STAR(i<=s)).join('')}</div><h2 style="margin-top:12px">${s==3?'Everything is safe':'The museum made it to morning'}</h2><p style="margin-top:6px">You caught ${g.caught} thieves${lost?' and lost '+lost+' treasure'+(lost==1?'':'s')+' for the night':''}.${s<3?' Save all five for 3 stars.':''}</p>`}
  else{coins=4+g.wave*2;h=`<h2>The vault is empty</h2><p style="margin-top:6px">Your real keepsakes are fine. Try upgrading early, and use the flashlight on thieves carrying something.</p>`}
- P.coins+=coins;saveP();snd(s||G.endless?'won':'lost');G.paused=true;const more=!G.endless&&s&&n<4,open3=!G.endless&&s&&n==2&&w<2;
- sheet(`<div class="mid">${h}<p class="coin" style="margin-top:14px;font-size:20px">${COIN}+${coins} coins</p>${open3?`<p style="margin-top:8px"><b>${WINGS[w+1].n} is open.</b></p>`:''}</div><div class="row">${more?`<button class="btn" style="flex:1" data-again="${n+1}">Night ${n+2}</button>`:`<button class="btn" style="flex:1" data-again="${n}">Play again</button>`}<button class="btn alt" style="flex:1" data-home>Back to my world</button></div>`,true)}
+ P.coins+=coins;saveP();snd(s||G.endless?'won':'lost');G.paused=true;const more=!G.endless&&s&&n<4,open3=!G.endless&&s&&n==2&&w<WINGS.length-1;
+ sheet(`<div class="mid">${h}<p class="coin" style="margin-top:14px;font-size:20px">${COIN}+${coins} coins</p>${open3?`<p style="margin-top:8px"><b>${esc(WINGS[w+1].n)} is open.</b></p>`:''}</div><div class="row">${more?`<button class="btn" style="flex:1" data-again="${n+1}">Night ${n+2}</button>`:`<button class="btn" style="flex:1" data-again="${n}">Play again</button>`}<button class="btn alt" style="flex:1" data-home>Back to my world</button></div>`,true)}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!G||t.disabled)return;const D=t.dataset,g=G.g;
  if('pause' in D)pause();
  else if('resume' in D){G.paused=false;G.last=performance.now();closeSheet()}

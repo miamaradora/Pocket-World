@@ -29,7 +29,7 @@ const ctr=([x,y])=>[x*T+T/2,y*T+T/2];
 function mkPath(m){const P=m.path.map(ctr),seg=[];let L=0;for(let i=1;i<P.length;i++){const[a,b]=[P[i-1],P[i]],l=Math.hypot(b[0]-a[0],b[1]-a[1]);seg.push({a,b,l,s:L});L+=l}
  return{P,L,at(s){s=Math.max(0,Math.min(L,s));let k=seg[seg.length-1];for(const q of seg)if(s<=q.s+q.l){k=q;break}const f=(s-k.s)/k.l;return[k.a[0]+(k.b[0]-k.a[0])*f,k.a[1]+(k.b[1]-k.a[1])*f]}}}
 function rnd(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-/* wave w (0-based) of a night; idx runs 0..14 across the three wings */
+/* wave w (0-based) of a night; idx is how far along the islands you are */
 function nightWave(idx,w,boss){const R=rnd(idx*97+w*13+5),n=Math.round(5+w*2+idx*.55),out=[];let t=0;
  for(let i=0;i<n;i++){const r=R();let k='sneak';
   if(w>=1&&r<.26)k='runner';else if((idx>=1||w>=3)&&w>=1&&r<.42)k='bruiser';else if(idx>=3&&r<.62)k='shade';
@@ -37,9 +37,8 @@ function nightWave(idx,w,boss){const R=rnd(idx*97+w*13+5),n=Math.round(5+w*2+idx
  if(boss)out.push({k:'boss',t:t*.5});return out}
 const upCost=(g)=>Math.round(g.cost*(g.lv==1?.9:1.6)/5)*5;
 /* team: [{id,role,tier 0..1,story 0..1,tags:[..]}], vault: [ids] */
-function mkGame({wing=0,night=0,endless=false,team,vault,perk={start:0,range:0,power:0}}){
- const idx=wing*5+night;
- const g={wing,night,idx,endless,team:team.map(t=>({...t,cost:Math.round((45+t.tier*35+(t.role=='travel'?5:0))/5)*5})),path:mkPath(MAPS[wing]),slots:MAPS[wing].slots.map(ctr),
+function mkGame({wing=0,night=0,idx=wing*5+night,endless=false,team,vault,perk={start:0,range:0,power:0}}){
+ const g={wing,night,idx,endless,team:team.map(t=>({...t,cost:Math.round((45+t.tier*35+(t.role=='travel'?5:0))/5)*5})),path:mkPath(MAPS[wing%3]),slots:MAPS[wing%3].slots.map(ctr),
   vault:vault.map(id=>({id,st:'in'})),ml:160+perk.start,perk,wave:-1,waves:endless?Infinity:5,q:[],wt:0,rest:null,thieves:[],guards:[],ev:[],flash:0,t:0,over:null,caught:0,uid:1};
  return g}
 const emit=(g,k,o)=>g.ev.push({k,...o});
